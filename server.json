@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.dankmachine/dank-meme-sounds",
   "title": "DankMachine meme sounds",
-  "description": "Meme soundboard for AI agents: 38k meme sounds. Find reaction sounds, search, trending, play.",
-  "version": "0.3.3",
+  "description": "40k meme sounds, GIFs and memes for AI agents: reactions, video cue plans, packs, stream presses.",
+  "version": "1.0.0",
   "websiteUrl": "https://dankmachine.com/developers/",
   "repository": {
     "url": "https://github.com/HalberdLLC/dank-meme-sounds",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "dank-meme-sounds",
-      "version": "0.3.3",
+      "version": "1.0.0",
       "transport": {
         "type": "stdio"
       }

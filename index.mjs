@@ -3,53 +3,36 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { z } from 'zod';
+import {
+  CallToolRequestSchema, GetPromptRequestSchema, ListPromptsRequestSchema, ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
 import { playFile } from './play.mjs';
 
 const API = (process.env.DANKMACHINE_API ?? 'https://dankmachine.com/api/v1').replace(/\/$/, '');
+// Every catalog, GIF, meme, Croak, pack and room tool comes from the remote server, so this package never falls behind it.
+const REMOTE = process.env.DANKMACHINE_MCP ?? 'https://dankmachine.com/mcp';
+const VERSION = '1.0.0';
 const CACHE_DIR = path.join(os.tmpdir(), 'dankmachine-mcp');
 
-/** @type {Promise<any[]> | null} */
-let catalog = null;
-function sounds() {
-  catalog ??= fetch(`${API}/sounds.json`)
-    .then((r) => {
-      if (!r.ok) throw new Error(`catalog fetch failed: HTTP ${r.status}`);
-      return r.json();
-    })
-    .then((j) => j.sounds)
-    .catch((e) => {
-      catalog = null;
-      throw e;
-    });
-  return catalog;
-}
-
-const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-
-function search(list, query, category) {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  return list
-    .filter((s) => !category || s.category === category)
-    .map((s) => {
-      const title = norm(s.title);
-      const hay = `${title} ${norm(s.tags.join(' '))} ${s.category} ${s.vibe}`;
-      if (!words.every((w) => hay.includes(w))) return null;
-      return { s, score: words.reduce((n, w) => n + (title.startsWith(w) ? 3 : title.includes(w) ? 2 : 0), 0) };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.score - a.score || b.s.views - a.s.views)
-    .map((x) => x.s);
-}
-
-const brief = (s) => ({ slug: s.slug, title: s.title, category: s.category, tags: s.tags, vibe: s.vibe, audio: s.audio, image: s.image, page: s.page });
 const text = (data) => ({ content: [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data, null, 2) }] });
 
-async function findOne(slugOrQuery) {
-  const list = await sounds();
-  return list.find((s) => s.slug === slugOrQuery) ?? search(list, slugOrQuery)[0] ?? null;
+async function apiJson(p) {
+  const r = await fetch(`${API}${p}`, { headers: { 'User-Agent': `dank-meme-sounds/${VERSION} (stdio)` } });
+  if (!r.ok) throw new Error(`DankMachine API ${p}: HTTP ${r.status}`);
+  return r.json();
+}
+
+/** A sound by exact slug, else the best search hit. Two small API calls instead of the 20 MB catalog. */
+async function findOne(q) {
+  const shape = (s) => s && { slug: s.slug, title: s.title, audio: s.audio_url, page: s.page_url };
+  if (/^[a-z0-9_-]+$/.test(q)) {
+    const exact = await apiJson(`/sounds/${q}`).catch(() => null);
+    if (exact?.slug) return shape(exact);
+  }
+  return shape((await apiJson(`/search?q=${encodeURIComponent(q)}&limit=1`)).sounds[0]) ?? null;
 }
 
 /** Downloads (once) and plays a sound. Shared by the play_sound tool and the `play` CLI used by hooks. */
@@ -64,7 +47,7 @@ async function playSound(query) {
     fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
   }
   const ok = await playFile(file);
-  return ok ? `▶ Played "${s.title}" (${s.page})` : `Downloaded "${s.title}" to ${file}, but no audio player was found on this system.`;
+  return ok ? `Played "${s.title}" (${s.page})` : `Downloaded "${s.title}" to ${file}, but no audio player was found on this system.`;
 }
 
 // CLI mode for hooks and scripts: `npx dank-meme-sounds play "sad violin"`.
@@ -104,102 +87,102 @@ if (process.argv[2] === 'init') {
   fs.writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
   console.log(added.length ? `Added to ${file}:\n  ${added.join('\n  ')}` : `Sound hooks already set in ${file}.`);
   console.log('Change the words in quotes to any sound from https://dankmachine.com/claude-code-sounds/');
-  console.log('Enjoying it? ⭐ https://github.com/HalberdLLC/dank-meme-sounds');
+  console.log('Enjoying it? Star it: https://github.com/HalberdLLC/dank-meme-sounds');
   process.exit(0);
 }
 
-const server = new McpServer({ name: 'dank-meme-sounds', version: '0.3.3' });
 
-async function apiJson(p) {
-  const r = await fetch(`${API}${p}`);
-  if (!r.ok) throw new Error(`DankMachine API ${p}: HTTP ${r.status}`);
-  return r.json();
+// ---- stdio MCP server: the remote tools (proxied) plus two that need this machine ----
+let rpcId = 0;
+async function remote(method, params = {}) {
+  const r = await fetch(REMOTE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': `dank-meme-sounds/${VERSION} (stdio)` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
+  });
+  if (!r.ok) throw new Error(`DankMachine MCP ${method}: HTTP ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw Object.assign(new Error(j.error.message), { code: j.error.code });
+  return j.result;
 }
 
-server.registerTool(
-  'find_reaction_sound',
+const LOCAL_TOOLS = [
   {
-    title: 'Find a reaction sound for a moment',
-    description: 'Describe a situation ("my code finally compiled", "awkward silence", "someone got roasted") and get the best-fitting meme sounds, with what each one means and when to use it.',
+    name: 'play_sound',
+    title: 'Play a meme sound on the speakers',
+    description: 'Play a sound out loud on the user\'s computer speakers. Only when the user asked for audio or set up a rule like "play X when Y".',
+    inputSchema: { type: 'object', properties: { sound: { type: 'string', description: 'Slug or words, e.g. "vine boom", "sad violin"' } }, required: ['sound'] },
+    annotations: { title: 'Play a meme sound on the speakers', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'download_sound',
+    title: 'Download sounds into a folder',
+    description: 'Save one or more sounds as MP3 files into a folder (default ./sounds) for a game, an app or a video project. Returns the file paths.',
     inputSchema: {
-      situation: z.string().describe('The moment to react to, in plain words'),
-      limit: z.number().int().min(1).max(20).optional().describe('Max results (default 5)'),
+      type: 'object',
+      properties: {
+        sounds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50, description: 'Slugs or words, one per sound' },
+        folder: { type: 'string', description: 'Target folder, relative to the working directory (default ./sounds)' },
+        name: { type: 'string', enum: ['slug', 'title'], default: 'slug', description: 'Name files after the slug or the title' },
+      },
+      required: ['sounds'],
     },
+    annotations: { title: 'Download sounds into a folder', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
-  async ({ situation, limit = 5 }) => text(await apiJson(`/reaction?situation=${encodeURIComponent(situation)}&limit=${limit}`)),
-);
+];
 
-server.registerTool(
-  'get_trending_sounds',
+async function downloadSounds({ sounds: wanted = [], folder = 'sounds', name = 'slug' }) {
+  const dir = path.resolve(process.cwd(), folder);
+  fs.mkdirSync(dir, { recursive: true });
+  const out = [];
+  for (const q of wanted.slice(0, 50)) {
+    const s = await findOne(String(q));
+    if (!s) {
+      out.push({ query: q, error: 'not found' });
+      continue;
+    }
+    const base = name === 'title' ? s.title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 80) || s.slug : s.slug;
+    const file = path.join(dir, `${base}.mp3`);
+    const r = await fetch(s.audio);
+    if (!r.ok) {
+      out.push({ query: q, error: `HTTP ${r.status}` });
+      continue;
+    }
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    out.push({ query: q, slug: s.slug, title: s.title, file, page_url: s.page });
+  }
+  return out;
+}
+
+const server = new Server(
+  { name: 'dank-meme-sounds', title: 'DankMachine meme sounds, GIFs and memes', version: VERSION },
   {
-    title: 'Trending meme sounds',
-    description: 'Sounds people are playing most on DankMachine right now.',
-    inputSchema: {
-      window: z.enum(['1h', '24h', '7d']).optional().describe('Time window (default 24h)'),
-      limit: z.number().int().min(1).max(50).optional().describe('Max results (default 10)'),
-    },
-  },
-  async ({ window = '24h', limit = 10 }) => text(await apiJson(`/trending?window=${window}&limit=${limit}`)),
-);
-
-server.registerTool(
-  'search_sounds',
-  {
-    title: 'Search meme sounds',
-    description: 'Search DankMachine meme sound buttons by words in the title, tags, category or vibe. Returns audio URLs, pixel-art images and pages.',
-    inputSchema: {
-      query: z.string().describe('Words to match, e.g. "vine boom", "sad violin", "minecraft"'),
-      category: z.string().optional().describe('Optional category slug from list_categories'),
-      limit: z.number().int().min(1).max(50).optional().describe('Max results (default 10)'),
-    },
-  },
-  async ({ query, category, limit = 10 }) => text(search(await sounds(), query, category).slice(0, limit).map(brief)),
-);
-
-server.registerTool(
-  'random_sound',
-  {
-    title: 'Random meme sound',
-    description: 'Pick a random sound, optionally from one category or with one vibe (funny, hype, cursed, wholesome, scary, sad, annoying, epic, chill, dramatic).',
-    inputSchema: { category: z.string().optional(), vibe: z.string().optional() },
-  },
-  async ({ category, vibe }) => {
-    const pool = (await sounds()).filter((s) => (!category || s.category === category) && (!vibe || s.vibe === vibe));
-    if (!pool.length) return text('No sounds match that filter.');
-    return text(brief(pool[Math.floor(Math.random() * pool.length)]));
+    capabilities: { tools: {}, resources: {}, prompts: {} },
+    instructions: 'Same tools as https://dankmachine.com/mcp (sounds with meme culture, GIFs with sound, memes, Croaks, packs, soundboards, integration guides, room presses) plus play_sound (speakers) and download_sound (MP3 files into a folder).',
   },
 );
 
-server.registerTool(
-  'get_sound',
-  {
-    title: 'Get one sound',
-    description: 'Get a sound by slug (or the best match for a query).',
-    inputSchema: { sound: z.string().describe('Slug like "vine-boom-sound-70972", or a search query') },
-  },
-  async ({ sound }) => {
-    const s = await findOne(sound);
-    return text(s ? { ...brief(s), views: s.views, lang: s.lang } : `No sound found for "${sound}".`);
-  },
-);
-
-server.registerTool(
-  'list_categories',
-  { title: 'List categories', description: 'List DankMachine sound categories with counts.', inputSchema: {} },
-  async () => {
-    const r = await fetch(`${API}/categories.json`);
-    return text((await r.json()).categories);
-  },
-);
-
-server.registerTool(
-  'play_sound',
-  {
-    title: 'Play a meme sound',
-    description: 'Play a sound out loud on the user\'s computer speakers. Use for celebrations, failures or comic timing when the user wants it.',
-    inputSchema: { sound: z.string().describe('Slug or search query, e.g. "vine boom", "sad violin", "airhorn"') },
-  },
-  async ({ sound }) => text(await playSound(sound)),
-);
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  const { tools } = await remote('tools/list').catch(() => ({ tools: [] }));
+  return { tools: [...tools, ...LOCAL_TOOLS] };
+});
+server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  const { name, arguments: args = {} } = req.params;
+  try {
+    if (name === 'play_sound') return text(await playSound(String(args.sound ?? 'vine boom')));
+    if (name === 'download_sound') {
+      const files = await downloadSounds(args);
+      return { content: [{ type: 'text', text: JSON.stringify(files, null, 2) }], structuredContent: { files } };
+    }
+    return await remote('tools/call', { name, arguments: args });
+  } catch (e) {
+    return { content: [{ type: 'text', text: `Tool failed: ${e.message}` }], isError: true };
+  }
+});
+server.setRequestHandler(ListResourcesRequestSchema, () => remote('resources/list'));
+server.setRequestHandler(ListResourceTemplatesRequestSchema, () => remote('resources/templates/list'));
+server.setRequestHandler(ReadResourceRequestSchema, (req) => remote('resources/read', req.params));
+server.setRequestHandler(ListPromptsRequestSchema, () => remote('prompts/list'));
+server.setRequestHandler(GetPromptRequestSchema, (req) => remote('prompts/get', req.params));
 
 await server.connect(new StdioServerTransport());

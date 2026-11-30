@@ -29,7 +29,7 @@ Describe a moment, get the perfect sound. Search, trending, and play it out loud
 
 <br>
 
-## 🤔 Why
+## Why
 
 Coding agents finish tasks in silence. Chatbots can't tell a **vine boom** from a **sad trombone**. Every meme soundboard is built for humans clicking buttons.
 
@@ -37,14 +37,14 @@ Coding agents finish tasks in silence. Chatbots can't tell a **vine boom** from 
 
 | | |
 | --- | --- |
-| 🔊 **38,000+ sounds** | Vine boom, bruh, sad violin, airhorn, Windows XP error, anime wow, metal pipe, emotional damage, and every reaction sound the internet runs on. |
-| 🧠 **Agents understand them** | Every sound has AI-written metadata: what it is, **when to use it**, moods, use cases and alternate names. Your agent picks the sound; you don't paste links. |
-| 🎯 **Describe a moment** | `find_reaction_sound("my code finally compiled")` returns the sounds that fit, ranked. |
-| 📈 **Live trending** | What people actually play on [dankmachine.com](https://dankmachine.com) in the last hour, day or week. |
-| ▶️ **Plays out loud** | The local server plays sounds on your speakers (macOS, Windows, Linux). One line turns it into a Claude Code or Codex hook. |
-| 🆓 **Zero friction** | Remote server, no install, no API key, no account. Or `npx -y dank-meme-sounds`. MIT. |
+| **38,000+ sounds** | Vine boom, bruh, sad violin, airhorn, Windows XP error, anime wow, metal pipe, emotional damage, and every reaction sound the internet runs on. |
+| **Agents understand them** | Every sound has AI-written metadata: what it is, **when to use it**, moods, use cases and alternate names. Your agent picks the sound; you don't paste links. |
+| **Describe a moment** | `find_reaction_sound("my code finally compiled")` returns the sounds that fit, ranked. |
+| **Live trending** | What people actually play on [dankmachine.com](https://dankmachine.com) in the last hour, day or week. |
+| ▶**Plays out loud** | The local server plays sounds on your speakers (macOS, Windows, Linux). One line turns it into a Claude Code or Codex hook. |
+| **Zero friction** | Remote server, no install, no API key, no account. Or `npx -y dank-meme-sounds`. MIT. |
 
-## 🚀 Quick start
+## Quick start
 
 > **Fastest:** point any MCP client at `https://dankmachine.com/mcp` (Streamable HTTP, no auth).
 
@@ -165,22 +165,29 @@ Local (stdio, Node.js 20+):
 
 </details>
 
-## 🧰 Tools
+## Tools
 
 | Tool | What it does | Try |
 | --- | --- | --- |
 | `find_reaction_sound` | Describe a moment, get the best-fitting sounds with what each means and when to use it | *"my build failed again"* |
 | `search_sounds` | Search by name, alias, tag, mood or use case | *"vine boom"*, *"minecraft"*, *"anime"* |
-| `get_trending_sounds` | What people are playing on DankMachine right now (`1h`, `24h`, `7d`) | *"what's trending today?"* |
-| `get_sound` | One sound with its full story: origin, how it's used, variations | `vine-boom-sound-70972` |
-| `random_sound` / `get_random_sound` | Random pick, optionally by category or vibe (funny, hype, cursed, wholesome, scary, sad, epic…) | *"random cursed sound"* |
-| `list_categories` | Categories with counts: memes, gaming, reactions, anime, brainrot, TikTok… | |
-| `browse_sounds`, `list_filters` | **Remote.** Filter the catalog by category, mood, use case, platform | *"short hype sounds for TikTok"* |
+| `browse_sounds`, `list_filters` | Filter the catalog by category, mood, use case, platform | *"short hype sounds for TikTok"* |
+| `plan_video_sounds` | The beats of a video, script, stream or game in, candidate sounds per beat out | *"plan the sounds for this TikTok script"* |
+| `get_sound` | One sound with its full story plus links: MP3, download, ringtone, embed, Meme Maker, Croak maker | `vine-boom` |
+| `get_trending_sounds`, `get_random_sound`, `list_categories` | What people play now, a random pick, categories | *"what's trending today?"* |
+| `search_gifs`, `get_gif` | GIFs paired with their sound | *"a GIF with sound for 'it works on my machine'"* |
+| `list_memes`, `get_meme` | Community memes: picture or GIF, top and bottom text, a sound | *"top memes this week"* |
+| `list_croaks`, `get_croak` | Clips with meme sounds on the exact second | *"show me hot Croaks"* |
+| `list_sound_packs`, `get_sound_pack` | 24-sound packs: transitions, reactions, fails, hype, horror, stream alerts, Discord | *"give me the transitions pack"* |
+| `list_soundboards`, `get_soundboard` | Character, game, show and language soundboards | *"Minecraft sounds"* |
+| `get_integration_guide` | Setup steps for OBS, Twitch, Nightbot, Streamer.bot, Stream Deck, Premiere, DaVinci, CapCut, Claude, ChatGPT... | *"how do I add these to OBS?"* |
+| `play_in_room` | Plays a sound in your live room and on its OBS overlay (needs your press key) | *"play bruh on my stream"* |
 | `play_sound` | **Local.** Plays the sound on your speakers | *"play an airhorn when the tests pass"* |
+| `download_sound` | **Local.** Saves MP3s into a project folder | *"download 5 game sounds into ./audio"* |
 
-Every result has the title, an `audio` MP3 URL, pixel-art `image` when available, and its `page` on dankmachine.com.
+The local server proxies every remote tool from `https://dankmachine.com/mcp`, so new tools show up without an update. Resources (`dankmachine://sound/{slug}`, `gif`, `meme`, `croak`, `pack`, `soundboard`, `integration`) and prompts (`reaction_sound`, `sound_design_for_video`, `stream_sound_setup`, `meme_with_sound`) come through too.
 
-### 💬 Prompts to try
+### Prompts to try
 
 - *"Play vine boom when the tests pass and sad violin when they fail."*
 - *"Find 5 short sounds for my pixel game: victory, fail, dramatic reveal, punch, goofy reaction. Download them into ./audio."*
@@ -188,7 +195,7 @@ Every result has the title, an `audio` MP3 URL, pixel-art `image` when available
 - *"Give me a sound for the awkward silence at 0:42 in my video."*
 - *"Three hype sounds for my stream intro, with links."*
 
-## 🔔 Sound effects for your coding agent
+## Sound effects for your coding agent
 
 `npx dank-meme-sounds play "<anything>"` finds the best match and plays it. It caches after the first play, and it never fails a hook: no sound, no network, still exit 0.
 
@@ -223,7 +230,7 @@ npm test && npx -y dank-meme-sounds play "victory screech" || npx -y dank-meme-s
 ```
 
 <details>
-<summary>🎛️ Starter pack: sounds that work great as notifications</summary>
+<summary>Starter pack: sounds that work great as notifications</summary>
 
 | Moment | Try |
 | --- | --- |
@@ -235,7 +242,7 @@ npm test && npx -y dank-meme-sounds play "victory screech" || npx -y dank-meme-s
 
 </details>
 
-## 🌐 REST API
+## REST API
 
 The same catalog as a free JSON API. CORS on, no key, cached 60 s.
 
@@ -250,24 +257,25 @@ GET https://dankmachine.com/api/v1/categories.json
 
 Docs: **[dankmachine.com/developers](https://dankmachine.com/developers/)**. Please send a descriptive `User-Agent` and link back to sound pages when you show a sound.
 
-## 🧩 Browser extension
+## Browser extension
 
 [`extensions/chrome`](extensions/chrome): a Chrome/Edge toolbar soundboard with search, trending, play and copy link, plus right-click → **"Find a meme sound for this text"**. Grab the zip from [Releases](https://github.com/HalberdLLC/dank-meme-sounds/releases) and load it unpacked.
 
-## 🕹️ More from DankMachine
+## More from DankMachine
 
-- 🎧 **[dankmachine.com](https://dankmachine.com)**: browse all 38k sounds with pixel art for each
-- 💬 **[Live rooms](https://dankmachine.com/rooms/)**: chat where every sound you press plays for everyone
-- 📺 **[OBS overlay](https://dankmachine.com/developers/#creators)**: let chat and mods trigger sounds on stream
-- ⬆️ **[Upload your own](https://dankmachine.com/upload/)**: get pixel art and tags automatically
+- **[dankmachine.com](https://dankmachine.com)**: browse all 38k sounds with pixel art for each
+- **[Live rooms](https://dankmachine.com/rooms/)**: chat where every sound you press plays for everyone
+- **[OBS overlay](https://dankmachine.com/developers/#creators)**: let chat and mods trigger sounds on stream
+- **[Upload your own](https://dankmachine.com/upload/)**: get pixel art and tags automatically
 
-## ⚙️ Configuration
+## Configuration
 
 | Env var | Default | Purpose |
 | --- | --- | --- |
 | `DANKMACHINE_API` | `https://dankmachine.com/api/v1` | Point the local server at another catalog |
+| `DANKMACHINE_MCP` | `https://dankmachine.com/mcp` | The remote server whose tools the local one proxies |
 
-## ❓ FAQ
+## FAQ
 
 <details>
 <summary><b>Is it free? Do I need an API key?</b></summary>
@@ -293,13 +301,13 @@ Catalog sounds are meme clips from shows, games, songs and creators. Their right
 [Upload it](https://dankmachine.com/upload/) or [open a sound request](https://github.com/HalberdLLC/dank-meme-sounds/issues/new?template=sound-request.yml).
 </details>
 
-## 🤝 Contributing
+## Contributing
 
 Ideas, bug reports, hook recipes and new client configs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <div align="center">
 
-### ⭐ If your agent made you laugh, star the repo. It helps other people find it.
+### If your agent made you laugh, star the repo. It helps other people find it.
 
 <a href="https://star-history.com/#HalberdLLC/dank-meme-sounds&Date">
   <picture>

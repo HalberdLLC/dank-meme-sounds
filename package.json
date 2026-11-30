@@ -1,7 +1,7 @@
 {
   "name": "dank-meme-sounds",
-  "version": "0.3.3",
-  "description": "MCP server for DankMachine meme sounds: search, find reaction sounds for any moment, trending, and play them on your speakers. Remote version: https://dankmachine.com/mcp",
+  "version": "1.0.0",
+  "description": "MCP server for DankMachine: 40k meme sounds with their meme culture, GIFs with sound, memes, Croaks, sound packs and soundboards. Plays sounds on your speakers and downloads them into your project. Remote version: https://dankmachine.com/mcp",
   "type": "module",
   "bin": {
     "dank-meme-sounds": "index.mjs",
